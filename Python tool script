@@ -1,0 +1,72 @@
+
+"""
+Reusable UAV Preliminary Design Tool
+"""
+import numpy as np
+import pandas as pd
+
+G=9.81
+
+class UAVDesigner:
+    def __init__(self,mtow=15,wing_loading=25,AR=8,taper=0.5):
+        self.mtow=mtow
+        self.WS=wing_loading
+        self.AR=AR
+        self.taper=taper
+
+    def wing(self):
+        S=self.mtow*G/self.WS
+        b=np.sqrt(S*self.AR)
+        croot=2*S/((1+self.taper)*b)
+        ctip=self.taper*croot
+        mac=(2/3)*croot*((1+self.taper+self.taper**2)/(1+self.taper))
+        return dict(area=S,span=b,c_root=croot,c_tip=ctip,MAC=mac)
+
+    def tails(self,L=2.8,CHT=0.7,CVT=0.04):
+        w=self.wing()
+        Sht=CHT*w["area"]*w["MAC"]/L
+        Svt=CVT*w["area"]*w["span"]/L
+        return dict(horizontal_area=Sht,vertical_area=Svt)
+
+    def propulsion(self,thrust_engine=49,n=2,cruise_thrust=65,cruise_speed=120):
+        total=thrust_engine*n
+        tw=total/(self.mtow*G)
+        power=cruise_thrust*(cruise_speed/3.6)/1000
+        return dict(total_thrust_N=total,TW=tw,power_kW=power)
+
+    def battery(self,mass=6,specific_energy=200,power_kW=2.17):
+        energy=mass*specific_energy
+        endurance=energy/(power_kW*1000)*60
+        return dict(energy_Wh=energy,endurance_min=endurance)
+
+designer=UAVDesigner()
+
+wing=designer.wing()
+tails=designer.tails()
+prop=designer.propulsion()
+battery=designer.battery()
+
+print("\nWing")
+print(pd.DataFrame([wing]).round(3))
+print("\nTail")
+print(pd.DataFrame([tails]).round(3))
+print("\nPropulsion")
+print(pd.DataFrame([prop]).round(3))
+print("\nBattery")
+print(pd.DataFrame([battery]).round(3))
+
+weights=pd.DataFrame({
+"Component":["Payload","Battery","Structure","Propulsion"],
+"Mass (kg)":[3,6,4.5,1.5],
+"Fraction (%)":[20,40,30,10]
+})
+print("\nWeight Breakdown")
+print(weights)
+
+requirements=pd.DataFrame({
+"Parameter":["MTOW","Payload","Cruise Speed","Range","Endurance"],
+"Selected":[15,3,120,75,45],
+"Target":[15,3,120,100,60]
+})
+print("\nMission Requirements")
+print(requirements)
